@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>TrailCrew</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<main id="home" class="screen">
+  <header class="home-top">
+    <span class="mini-brand">🥾 TrailCrew</span>
+    <div id="userChip" class="user-chip hidden"><span id="userAv" class="chip-av"></span><span id="userName"></span><button id="logoutBtn" class="link">Log out</button></div>
+    <button id="loginBtn" class="ghost">Log in / Sign up</button>
+  </header>
+
+  <section id="meCard" class="me-card hidden">
+    <div class="me-glow"></div>
+    <div id="meChar" class="me-char" role="button" tabindex="0" aria-label="Open my profile"></div>
+    <div class="me-body">
+      <div class="me-head"><div id="meAv" class="av av-md"></div><div class="me-who"><div id="meName" class="me-name"></div><div class="me-sub">Ready to hike</div></div><button id="profileBtn" class="primary">Customise</button></div>
+      <div class="stat-grid">
+        <div class="stat"><span class="label">Hikes</span><strong id="meRides">0</strong></div>
+        <div class="stat"><span class="label">Longest hike</span><strong id="meBest">–</strong></div>
+        <div class="stat"><span class="label">Steps</span><strong id="meFast">–</strong></div>
+      </div>
+      <div class="unlock"><div class="unlock-row"><span id="meUnlockTxt"></span><span id="meUnlockCount"></span></div><div class="bar"><i id="meBar"></i></div></div>
+    </div>
+  </section>
+
+  <section class="hero" id="guestHero">
+    <div class="hero-glow"></div><div class="hero-glow g2"></div>
+    <span class="eyebrow">🥾 Group hikes, made easy</span>
+    <h1>Hike together.<br><span>Reach the top as a crew.</span></h1>
+    <p>One code is all it takes. Everyone shows up on one live map, with the route, a group call and a shared photo album.</p>
+    <div id="heroRider" class="hero-rider" aria-hidden="true"></div>
+    <div class="hero-cta"><button id="heroStart" class="primary">Start a hike</button><button id="heroLogin" class="ghost-lg">Log in / Sign up</button></div>
+    <div class="hero-stats"><div><strong>Live</strong><span>map</span></div><div><strong>24 h</strong><span>photo album</span></div><div><strong>230+</strong><span>items to unlock</span></div></div>
+  </section>
+
+  <section id="featureGrid" class="features">
+    <div class="feat"><span>📍</span><strong>Live map</strong><p>Every hiker's name and position on a topographic map, day or night.</p></div>
+    <div class="feat"><span>⛰️</span><strong>Summit planner</strong><p>Search a mountain and see the distance, climb, time and steps to the top.</p></div>
+    <div class="feat"><span>🎙️</span><strong>Group call</strong><p>Talk to the crew on the trail.</p></div>
+    <div class="feat"><span>📸</span><strong>Shared album</strong><p>Big photos and videos, kept for 24 hours.</p></div>
+    <div class="feat"><span>🏁</span><strong>Hike cards</strong><p>Finish a hike and get a card to share.</p></div>
+    <div class="feat"><span>🎖️</span><strong>Unlocks</strong><p>Every hike of 1 km or more unlocks clothes and gear for your hiker.</p></div>
+  </section>
+
+  <label id="nameField" class="field">Your name on the map
+    <input id="name" maxlength="24" placeholder="e.g. Dhanush" autocomplete="nickname">
+  </label>
+
+  <div class="actions">
+    <section class="card action">
+      <h2>🚦 Start a hike</h2>
+      <input id="rideName" maxlength="40" placeholder="Hike name, e.g. Sunday sunrise trek" aria-label="Hike name">
+      <button id="createBtn" class="primary">Create hike</button>
+      <p class="hint">Set the destination once you are in, then share the code.</p>
+    </section>
+    <section class="card action">
+      <h2>🔑 Join a hike</h2>
+      <input id="code" maxlength="8" placeholder="Hike code, e.g. ABC123" autocapitalize="characters" autocomplete="off" aria-label="Hike code">
+      <button id="joinBtn" class="primary alt">Join hike</button>
+      <p class="hint">Got a link from a friend? Just open it.</p>
+    </section>
+  </div>
+  <p id="homeMsg" class="msg" role="alert"></p>
+
+  <section id="howItWorks" class="how">
+    <h2>How it works</h2>
+    <ol><li><b>1</b><span>Create a hike and share the code or link.</span></li><li><b>2</b><span>Friends join and appear on the map.</span></li><li><b>3</b><span>Hike 1 km or more and it counts toward your profile.</span></li></ol>
+  </section>
+
+  <section id="historyCard" class="card hidden">
+    <h2>🗺️ My hikes</h2>
+    <p class="hint" style="margin-top:0">Hikes of 1 km or more that you finish while logged in are saved here with the hikers and the route. Tap one to open its cards.</p>
+    <ul id="rideHistory" class="riders"></ul>
+  </section>
+
+  <section id="friendsCard" class="card hidden">
+    <h2>👥 Friends <span id="friendsBadge" class="badge hidden"></span></h2>
+    <div class="song-row"><input id="friendName" maxlength="20" placeholder="Add a friend by username" autocapitalize="none"><button id="friendAdd">Add</button></div>
+    <p id="friendMsg" class="msg"></p>
+    <ul id="friendList" class="riders"></ul>
+  </section>
+
+  <section id="mediaCard" class="card hidden">
+    <h2>🖼️ My recent photos and videos</h2>
+    <p class="hint">Files you shared stay available for 24 hours after upload, then they are deleted automatically.</p>
+    <div id="myMedia" class="gallery"></div>
+  </section>
+
+  <p class="hint legal"><a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a> · <a href="/delete-account">Delete account</a></p>
+  <p class="safety">Safety first: never handle your phone while riding. Mount it, use earphones for the group call, and let a passenger or a stop handle everything else.</p>
+</main>
+
+<main id="ride" class="screen hidden">
+  <header class="topbar">
+    <div class="title"><strong id="rideTitle">Hike</strong><span id="rideCode" class="code"></span></div>
+    <div class="top-actions">
+      <button id="shareBtn" class="icon" title="Share invite link" aria-label="Share invite link">🔗</button>
+      <button id="finishBtn" class="icon" title="Finish the hike and get hike cards" aria-label="Finish hike">🏁</button>
+      <button id="leaveBtn" class="leave-btn" title="Leave hike" aria-label="Leave hike">Leave</button>
+    </div>
+  </header>
+  <div id="statusBar" class="status"></div>
+  <div id="navBanner" class="nav-banner hidden" aria-live="polite">
+    <div id="navIcon" class="nav-icon">⬆</div>
+    <div class="nav-text"><strong id="navDist"></strong><span id="navText"></span></div>
+  </div>
+  <div id="map" aria-label="Live map"></div>
+  <div id="navBar" class="nav-bar hidden">
+    <div class="nav-sum"><strong id="navEta"></strong><span id="navSub"></span></div>
+    <button id="navVoice" class="icon" title="Voice directions" aria-label="Voice directions">🔇</button>
+    <button id="navStart" class="primary">Start</button>
+    <button id="navStop" class="hidden">Exit</button>
+  </div>
+  <div class="map-buttons">
+    <button id="fitBtn" class="round" title="Show everyone" aria-label="Show everyone">⤢</button>
+    <button id="meBtn" class="round" title="Center on me" aria-label="Center on me">◎</button>
+  </div>
+
+  <section id="sheet" class="sheet">
+    <div class="handle" id="handle"><span></span></div>
+    <nav class="tabs" role="tablist">
+      <button data-tab="riders" class="active" role="tab">Hikers</button>
+      <button data-tab="media" role="tab">Photos &amp; videos</button>
+      <button data-tab="call" role="tab">Group call</button>
+    </nav>
+
+    <div id="tab-riders" class="tabpane">
+      <div class="dest-row">
+        <div><span class="label">Destination</span><strong id="destLabel">Not set</strong></div>
+        <button id="destBtn">Set</button>
+      </div>
+      <div id="destInfo" class="plan hidden" aria-live="polite"></div>
+      <div class="song-row">
+        <input id="songInput" maxlength="80" placeholder="🎵 Search a song or type anything" autocomplete="off">
+        <button id="songBtn">Share</button>
+      </div>
+      <ul id="songResults" class="results suggest"></ul>
+      <div id="spotifyRow" class="spotify-row hidden"><button id="spotifyBtn" class="spot-btn">🟢 Connect Spotify</button><span id="spotifyNote" class="hint"></span></div>
+      <label class="switch"><input type="checkbox" id="shareToggle" checked> Share my live location</label>
+      <button id="inviteBtn" class="wide hidden">👥 Invite friends to this hike</button>
+      <ul id="riderList" class="riders"></ul>
+    </div>
+
+    <div id="tab-media" class="tabpane hidden">
+      <label class="upload">
+        <input id="fileInput" type="file" accept="image/*,video/*" multiple hidden>
+        <span>＋ Add photos / videos (up to 150 MB each)</span>
+      </label>
+      <p id="uploadMsg" class="msg"></p>
+      <div id="gallery" class="gallery"></div>
+    </div>
+
+    <div id="tab-call" class="tabpane hidden">
+      <p class="hint">Everyone who joins is connected to the same voice call. Use earphones. Works best with up to 6 hikers.</p>
+      <div class="call-actions">
+        <button id="callBtn" class="primary">Join group call</button>
+        <button id="muteBtn" class="hidden">Mute</button>
+      </div>
+      <ul id="callList" class="riders"></ul>
+      <div id="audioSink"></div>
+    </div>
+  </section>
+</main>
+
+<div id="destModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Set destination">
+  <div class="modal-body">
+    <h2>Destination</h2>
+    <div class="song-row">
+      <input id="destQuery" placeholder="Search a place or address" autocomplete="off" autocapitalize="words" enterkeyhint="search">
+      <button id="destSearch">Search</button>
+    </div>
+    <ul id="destResults" class="results"></ul>
+    <div class="modal-actions">
+      <button id="destPick">Pick on map</button>
+      <button id="destClear">Clear</button>
+      <button id="destClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="modal hidden"><div class="lightbox"><div id="lightboxBody"></div><div class="lightbar"><span id="lightMeta"></span><a id="lightDl" class="dl-btn" download>⬇ Download</a><button id="lightClose">Close</button></div></div></div>
+
+<div id="summary" class="summary hidden" role="dialog" aria-modal="true" aria-label="Hike summary">
+  <div class="summary-top"><strong id="sumTitle">Hike complete 🏁</strong><button id="sumDone" class="primary">Done</button></div>
+  <div id="sumChips" class="sum-chips"></div>
+  <div class="sum-canvas"><canvas id="sumCanvas" width="1080" height="1920"></canvas></div>
+  <div class="sum-actions">
+    <button id="sumDl" class="primary">⬇ Download this card</button>
+    <button id="sumDlBoth">⬇ Group + my card</button>
+    <button id="sumShare">Share</button>
+  </div>
+  <p class="hint">Cards are drawn from the GPS tracks recorded during the hike. Hikers who never shared a location have no route.</p>
+</div>
+
+<div id="friendProf" class="summary hidden" role="dialog" aria-modal="true" aria-label="Hiker profile">
+  <div class="summary-top"><strong id="fpTitle">Hiker</strong><button id="fpClose">Close</button></div>
+  <div class="fp-head">
+    <div id="fpChar" class="char-box"></div>
+    <div class="fp-id"><div id="fpAv" class="av av-xl fp-av"></div><div id="fpName" class="fp-name"></div><div id="fpUser" class="fp-user"></div></div>
+    <div class="fp-counts"><div><strong id="fpRides">0</strong><span>hikes</span></div><div><strong id="fpFriends">0</strong><span>friends</span></div><div><strong id="fpItems">0</strong><span>items</span></div></div>
+  </div>
+  <div class="stat-grid"><div class="stat"><span class="label">Longest hike</span><strong id="fpBest">–</strong></div><div class="stat"><span class="label">Steps</span><strong id="fpFast">–</strong></div></div>
+  <h3 class="fp-h">Recent hikes</h3>
+  <div id="fpRecent" class="fp-grid"></div>
+  <p id="fpMsg" class="msg"></p>
+</div>
+<div id="profile" class="summary hidden" role="dialog" aria-modal="true" aria-label="My profile">
+  <div class="summary-top"><strong>👤 My profile</strong><button id="profClose" class="primary">Close</button></div>
+  <div class="prof-hero"><div class="prof-top"><div id="profAv" class="av av-lg"></div><div id="profName" class="prof-name"></div></div><div id="charBox" class="char-box"></div></div>
+  <div class="stat-grid">
+    <div class="stat"><span class="label">Hikes</span><strong id="stRides">0</strong></div>
+    <div class="stat"><span class="label">Longest hike</span><strong id="stBest">–</strong><small id="stBestSub"></small></div>
+    <div class="stat"><span class="label">Steps</span><strong id="stFast">–</strong><small id="stFastSub"></small></div>
+  </div>
+  <section class="card">
+    <h2>🧑 Your profile picture</h2>
+    <div class="av-edit"><div id="avPreview" class="av av-xl"></div><div id="avEditor" class="av-rows"></div></div>
+  </section>
+  <section class="card" id="privacyCard">
+    <h2>🔒 Privacy and account</h2>
+    <p class="hint">Your data is only used to run the app. <a href="/privacy">Privacy Policy</a> · <a href="/terms">Terms</a></p>
+    <div class="modal-actions"><button id="exportBtn">Download my data</button><button id="delToggle" class="danger-link">Delete my account…</button></div>
+    <div id="delBox" class="hidden">
+      <p class="hint">This permanently deletes your account, friends, hike history and uploaded media. It cannot be undone.</p>
+      <label class="field">Confirm with your password<input id="delPass" type="password" maxlength="100" autocomplete="current-password"></label>
+      <div class="modal-actions"><button id="delGo" class="danger">Delete everything</button><button id="delCancel">Cancel</button></div>
+    </div>
+    <p id="privMsg" class="msg" role="status"></p>
+  </section>
+  <section class="card">
+    <h2>🎨 Customise your hiker</h2>
+    <nav id="slotTabs" class="sum-chips"></nav>
+        <div id="itemGrid" class="item-grid"></div>
+    <p id="profMsg" class="msg" role="status"></p>
+    <p class="hint">Every hike you finish while logged in unlocks one new item. Locked items show the hike that unlocks them.</p>
+  </section>
+</div>
+
+<div id="authModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Log in or sign up">
+  <div class="modal-body">
+    <h2 id="authTitle">Log in</h2>
+    <label class="field">Username<input id="authUser" maxlength="20" autocapitalize="none" autocomplete="username" placeholder="3 to 20 letters, numbers or _"></label>
+    <label class="field">Password<input id="authPass" type="password" maxlength="100" autocomplete="current-password" placeholder="At least 8 characters"></label>
+    <p id="authMsg" class="msg" role="alert"></p>
+    <div class="modal-actions"><button id="authSubmit" class="primary">Log in</button><button id="authClose">Cancel</button></div>
+    <p class="hint"><button id="authSwitch" class="link">New here? Create an account</button></p>
+    <p class="hint">An account lets you add friends, invite them to hikes and see your recent uploads. There is no email, so a forgotten password cannot be recovered. Guests can still join any hike. By continuing you accept the <a href="/terms">Terms</a> and <a href="/privacy">Privacy Policy</a>.</p>
+  </div>
+</div>
+
+<div id="inviteModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Invite friends">
+  <div class="modal-body">
+    <h2>Invite friends</h2>
+    <ul id="inviteList" class="riders"></ul>
+    <p class="hint">Friends who are online get a prompt to join this hike. Others can use the invite link (🔗).</p>
+    <div class="modal-actions"><button id="inviteClose">Close</button></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"><span id="toastText"></span><button id="toastJoin" class="primary">Join</button><button id="toastX" aria-label="Dismiss">✕</button></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/sun.js"></script>
+<script src="/items.js"></script>
+<script src="/hike.js"></script>
+<script src="/app.js"></script>
+</body>
+</html>
