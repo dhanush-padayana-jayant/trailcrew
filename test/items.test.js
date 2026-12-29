@@ -59,3 +59,13 @@ test("hike maths: Naismith's rule, difficulty, climbs and steps", () => {
   assert.strictEqual(H.difficulty(10000, 1000), "Hard");
   assert.strictEqual(H.fmtDur(185), "3 h 05 min");
 });
+
+test("calories, water and weight", () => {
+  assert.strictEqual(H.kcalFor(10000, 600, 70), Math.round(70 * (7.5 + 0.94 * 6)));
+  assert.strictEqual(H.kcalFor(0, 0, 65), 0);
+  assert.strictEqual(H.waterL(180), 1.5);
+  assert.strictEqual(R.cleanAvatar({ weight: 5 }).weight, 30);
+  assert.strictEqual(R.cleanAvatar({ weight: 999 }).weight, 200);
+  assert.strictEqual(R.cleanAvatar({ weight: "abc" }).weight, 65);
+  assert.strictEqual(R.cleanAvatar({ weight: 72.4 }).weight, 72);
+});

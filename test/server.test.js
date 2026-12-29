@@ -368,7 +368,7 @@ test("profile: stats come from finished rides; items unlock one per ride; locked
   assert.strictEqual(p.minKm, 1);
   assert.strictEqual(p.rides, 2, "only hikes of at least 1 km count"); assert.strictEqual(p.best.name, "Long slow"); assert.strictEqual(p.best.distM, 4200);
   assert.strictEqual(p.fastest.name, "Short fast"); assert.strictEqual(p.fastest.kmh, 9);
-  assert.strictEqual(p.look.top, "tee-red", "default look"); assert.strictEqual(p.steps, Math.round(1600 / 0.75) + Math.round(4200 / 0.75), "estimated steps from distance");
+  assert.strictEqual(p.look.top, "tee-red", "default look"); assert.strictEqual(p.steps, Math.round(1600 / 0.75) + Math.round(4200 / 0.75), "estimated steps from distance"); assert.strictEqual(p.calories, Math.round(65 * 0.75 * 5.8), "calories from distance and the default 65 kg");
   const y0 = (await jget("/api/profile", y.token)).data;
   assert.strictEqual(y0.rides, 0); assert.strictEqual(y0.best, null); assert.strictEqual(y0.fastest, null);
 
