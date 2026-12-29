@@ -35,6 +35,7 @@ const MIN_KM_ENV = process.env.MIN_HIKE_KM !== undefined && process.env.MIN_HIKE
 const MIN_RIDE_M = (MIN_KM_ENV !== undefined && MIN_KM_ENV !== "" ? Number(MIN_KM_ENV) : 1) * 1000;
 /** Steps are estimated from the distance walked (a typical hiking stride). */
 const STRIDE_M = 0.75;
+const kcalOf = (distM, look) => Math.round(ITEMS.cleanAvatar(look && look.avatar).weight * 0.75 * (distM / 1000)); // rough: 0.75 kcal per kg per km walked
 const stepsFor = (distM) => Math.round(distM / STRIDE_M);
 const MB = 1024 * 1024;
 const LIMITS = {
@@ -145,13 +146,13 @@ function saveRideHistory(room) {
 }
 function profileFrom(all) {
   const stats = all.filter(qualifies), rides = stats.length;
-  let best = null, fastest = null, steps = 0;
+  let best = null, fastest = null, steps = 0, distM = 0;
   for (const x of stats) {
-    steps += x.steps || stepsFor(x.dist || 0);
+    steps += x.steps || stepsFor(x.dist || 0); distM += x.dist || 0;
     if (x.dist > 0 && (!best || x.dist > best.distM)) best = { name: x.name, distM: x.dist, endedAt: x.endedAt };
     if (x.topKmh > 0 && (!fastest || x.topKmh > fastest.kmh)) fastest = { name: x.name, kmh: x.topKmh, endedAt: x.endedAt };
   }
-  return { rides, best, fastest, steps };
+  return { rides, best, fastest, steps, distM };
 }
 const ITEMS = require("./public/items.js");
 const rideListItem = (r) => ({
@@ -725,14 +726,14 @@ async function handleAccountApi(req, res, p) {
     const total = ul + freeN;
     return json(res, 200, {
       user: { username: who.username, displayName: who.displayName }, self: who.id === me.id,
-      look: wl, minKm: MIN_RIDE_M / 1000, ...prof, recent,
+      look: wl, minKm: MIN_RIDE_M / 1000, ...prof, calories: kcalOf(prof.distM, wl), recent,
       friends: frs.filter((f) => f.status === "accepted").length,
       items: { have: Math.min(prof.rides, ul) + freeN, total },
     });
   }
   if (req.method === "GET" && p === "/api/profile") {
     const prof = profileFrom(await store.listRideStats(me.id));
-    return json(res, 200, { user: publicUser(me), minKm: MIN_RIDE_M / 1000, ...prof, look: ITEMS.withDefaults(me.look), unlockedCount: Math.min(prof.rides, ITEMS.unlocks(ITEMS.withDefaults(me.look).avatar.gender).length) });
+    return json(res, 200, { user: publicUser(me), minKm: MIN_RIDE_M / 1000, ...prof, calories: kcalOf(prof.distM, me.look), look: ITEMS.withDefaults(me.look), unlockedCount: Math.min(prof.rides, ITEMS.unlocks(ITEMS.withDefaults(me.look).avatar.gender).length) });
   }
   if (req.method === "POST" && p === "/api/profile/look") {
     const body = await readJson(req);

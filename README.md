@@ -10,6 +10,7 @@ TrailCrew is built on the same code as RideCrew (the motorcycle version): the li
   - Height and climb: [Open-Meteo](https://open-meteo.com) elevation, sampled along the route. Small bumps under 3 m are ignored.
   - Time: **Naismith's rule**, 5 km/h plus 1 hour for every 600 m climbed. Going down is taken as about 1.5 times faster than the climb. It is a rule of thumb for a fit walker with a light pack, not a promise: your pace, the weather and the trail change it.
   - Steps are **estimated** from distance at a 0.75 m stride. They are not read from a pedometer.
+- **Calories and water**: the planner shows roughly how many kcal the walk burns (about 0.75 kcal per kg per km, plus about 0.94 kcal per kg for each 100 m climbed) and about 0.5 L of water per hour. Set your weight in Profile (65 kg is assumed). Your profile and your friends' pages show total calories from your finished hikes (distance only, climb is not recorded). All rough estimates.
 - **Live location** of every hiker, with the name under the marker, on **OpenTopoMap** (contours and trails) by day and a darkened map at night
 - **Route and navigation** on foot: route line, Start for follow mode with next-turn banner, off-route re-routing and optional voice
 - **Now playing**: type a song, or connect Spotify (see below)
