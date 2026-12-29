@@ -26,7 +26,11 @@
     }
     return { ascent: Math.round(up), descent: Math.round(down) };
   }
+  /** Energy burnt, in kcal. About 0.75 kcal per kg per km walked, plus the work of lifting the body (about 0.94 kcal per kg per 100 m climbed). A rough estimate. */
+  const kcalFor = (distM, ascentM, kg) => Math.round((kg || 65) * (0.75 * (distM / 1000) + 0.94 * ((ascentM || 0) / 100)));
+  /** Drinking water for a walk, about 0.5 litre per hour. */
+  const waterL = (min) => Math.max(0.5, Math.round((min / 60) * 0.5 * 10) / 10);
   const fmtDur = (min) => (min >= 60 ? Math.floor(min / 60) + " h " + String(min % 60).padStart(2, "0") + " min" : min + " min");
-  const api = { estimate, difficulty, climbs, fmtDur, STRIDE_M };
+  const api = { kcalFor, waterL, estimate, difficulty, climbs, fmtDur, STRIDE_M };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.RC_HIKE = api;
 })(typeof self !== "undefined" ? self : this);

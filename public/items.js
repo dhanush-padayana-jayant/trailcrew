@@ -111,7 +111,7 @@
     hairStyle: { boy: ["short", "buzz", "wavy", "spiky"], girl: ["ponytail", "long", "bob", "braid", "bun"] },
     badge: ["", "⭐", "🔥", "⛰️", "🏔️", "🥾", "🌲", "🦅", "🐺", "🐻", "🌄", "🧭", "🏕️", "❄️"],
   };
-  const DEFAULT_AVATAR = { bg: "#16a34a", skin: "#e8b98d", gender: "boy", hairStyle: "short", hairColor: "#3b2a1a", shades: false, badge: "" };
+  const DEFAULT_AVATAR = { bg: "#16a34a", skin: "#e8b98d", gender: "boy", hairStyle: "short", hairColor: "#3b2a1a", shades: false, badge: "", weight: 65 };
   const pick = (list, v, d) => (list.includes(v) ? v : d);
   /** Always returns a complete, valid appearance (unknown values fall back to the default). */
   function cleanAvatar(a) {
@@ -121,6 +121,7 @@
       bg: pick(AVATAR.bg, a.bg, DEFAULT_AVATAR.bg), skin: pick(AVATAR.skin, a.skin, DEFAULT_AVATAR.skin), gender,
       hairStyle: pick(AVATAR.hairStyle[gender], a.hairStyle, AVATAR.hairStyle[gender][0]), hairColor: pick(AVATAR.hairColor, a.hairColor, DEFAULT_AVATAR.hairColor),
       shades: !!a.shades, badge: pick(AVATAR.badge, a.badge, ""),
+      weight: Math.min(200, Math.max(30, Math.round(Number(a.weight)) || 65)),
     };
   }
   /** A complete look: every slot holds an item that exists and fits the gender (otherwise the gender's default). */

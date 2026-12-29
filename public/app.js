@@ -797,8 +797,8 @@
     const cell = (label, value) => { const c = el("div", "plan-c"); c.append(el("span", "label", label), el("strong", "", value)); return c; };
     const g = el("div", "plan-grid");
     g.append(cell("Walking distance", km(p.distM)), cell("Time to reach", HK.fmtDur(p.upMin)), cell("Back down", HK.fmtDur(p.downMin)), cell("Climb", p.ascent ? "+" + p.ascent + " m" : "–"),
-      cell(d.peak ? "Summit height" : "Height", p.summit != null ? p.summit.toLocaleString("en-IN") + " m" : "–"), cell("Steps up", "≈ " + p.steps.toLocaleString("en-IN")), cell("Level", p.level), cell("Arrive about", new Date(Date.now() + p.upMin * 60000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
-    box.append(g, el("div", "plan-note", "Estimated from your position with Naismith's rule (5 km/h plus 1 hour per 600 m climbed)." + (p.approx ? " Some data was unavailable, so numbers are rougher." : "") + " Steps are estimated from distance."));
+      cell(d.peak ? "Summit height" : "Height", p.summit != null ? p.summit.toLocaleString("en-IN") + " m" : "–"), cell("Steps up", "≈ " + p.steps.toLocaleString("en-IN")), cell("Level", p.level), cell("Calories", "≈ " + HK.kcalFor(p.distM, p.ascent, (S.me && S.me.weight) || 65).toLocaleString("en-IN") + " kcal"), cell("Water", "≈ " + HK.waterL(p.upMin) + " L"), cell("Arrive about", new Date(Date.now() + p.upMin * 60000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })));
+    box.append(g, el("div", "plan-note", "Estimated from your position with Naismith's rule (5 km/h plus 1 hour per 600 m climbed)." + (p.approx ? " Some data was unavailable, so numbers are rougher." : "") + " Steps are estimated from distance. Calories use your weight from Profile (65 kg if not set)."));
   }
   async function planSync() {
     const d = S.room && S.room.dest;
@@ -1095,6 +1095,8 @@
     for (const v of RC.AVATAR.hairStyle[av.gender]) { const b = el("button", "av-pill" + (av.hairStyle === v ? " on" : ""), v[0].toUpperCase() + v.slice(1)); b.onclick = () => setAvatar("hairStyle", v); hs.append(b); }
     swatches("Hair colour", "hairColor", RC.AVATAR.hairColor, (v) => v);
     swatches("Picture background", "bg", RC.AVATAR.bg, bgCss);
+    const wt = row("Weight (kg, for calories)"); const wi = el("input", "av-num"); wi.type = "number"; wi.min = 30; wi.max = 200; wi.value = av.weight || 65; wi.inputMode = "numeric";
+    wi.onchange = () => { const v = Math.min(200, Math.max(30, Math.round(Number(wi.value)) || 65)); wi.value = v; setAvatar("weight", v); }; wt.append(wi);
     const sh = row("Sunglasses"); const sb = el("button", "av-pill" + (av.shades ? " on" : ""), av.shades ? "On" : "Off"); sb.onclick = () => setAvatar("shades", !av.shades); sh.append(sb);
     const bd = row("Badge");
     for (const v of RC.AVATAR.badge) { const b = el("button", "av-pill badge" + (av.badge === v ? " on" : ""), v || "None"); b.onclick = () => setAvatar("badge", v); bd.append(b); }
@@ -1104,7 +1106,7 @@
     $("profName").textContent = prof.user.displayName;
     $("stRides").textContent = String(prof.rides);
     $("stBest").textContent = prof.best ? kmTxt(prof.best.distM) : "–"; $("stBestSub").textContent = prof.best ? prof.best.name : "longest distance";
-    $("stFast").textContent = stepsTxt(prof.steps); $("stFastSub").textContent = "estimated steps";
+    $("stFast").textContent = stepsTxt(prof.steps); $("stKcal").textContent = Number(prof.calories || 0).toLocaleString("en-IN"); $("stFastSub").textContent = "estimated steps";
     const tabs = $("slotTabs"); tabs.textContent = "";
     for (const s of RC.SLOTS) { const b = el("button", s.id === profSlot ? "active" : "", `${s.icon} ${s.label}`); b.onclick = () => { profSlot = s.id; renderProfile(); }; tabs.append(b); }
     const grid = $("itemGrid"); grid.textContent = "";
@@ -1135,7 +1137,7 @@
       $("fpChar").innerHTML = RC.riderSvg(RC.withDefaults(d.look)); $("fpAv").innerHTML = RC.avatarSvg(d.look);
       $("fpName").textContent = d.user.displayName; $("fpUser").textContent = "@" + d.user.username;
       $("fpRides").textContent = String(d.rides); $("fpFriends").textContent = String(d.friends); $("fpItems").textContent = `${d.items.have}/${d.items.total}`;
-      $("fpBest").textContent = d.best ? kmTxt(d.best.distM) : "–"; $("fpFast").textContent = stepsTxt(d.steps);
+      $("fpBest").textContent = d.best ? kmTxt(d.best.distM) : "–"; $("fpFast").textContent = stepsTxt(d.steps); $("fpKcal").textContent = Number(d.calories || 0).toLocaleString("en-IN");
       const g = $("fpRecent");
       if (!d.recent.length) g.append(el("p", "hint", `No hikes of ${d.minKm} km or more yet.`));
       for (const r of d.recent) {
@@ -1156,13 +1158,13 @@
   const seenKey = () => "rc_seen_rides_" + (S.user ? S.user.id : "");
   const markSeen = (n) => store.set(seenKey(), String(n));
   function renderMe(d) {
-    const lk = RC.withDefaults(d.look);
+    const lk = RC.withDefaults(d.look); S.me = { weight: lk.avatar.weight };
     $("meChar").innerHTML = RC.riderSvg(lk);
     $("meAv").innerHTML = RC.avatarSvg(lk); $("userAv").innerHTML = RC.avatarSvg(lk); $("userAv").classList.add("has-av");
     $("meName").textContent = d.user.displayName;
     $("meRides").textContent = String(d.rides);
     $("meBest").textContent = d.best ? kmTxt(d.best.distM) : "–";
-    $("meFast").textContent = stepsTxt(d.steps);
+    $("meFast").textContent = stepsTxt(d.steps); $("meKcal").textContent = Number(d.calories || 0).toLocaleString("en-IN");
     const UL = RC.unlocks(lk.avatar.gender), total = UL.length, got = Math.min(d.rides, total);
     $("meUnlockCount").textContent = `${got} / ${total} unlocked`;
     $("meBar").style.width = `${Math.round((got / total) * 100)}%`;

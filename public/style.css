@@ -150,7 +150,7 @@ button.wide { width:100%; margin-bottom:10px; }
 .char-box { background:radial-gradient(90% 90% at 50% 0%, #26407a 0%, #111c33 70%); border:1px solid var(--line); border-radius:18px; max-width:420px; margin:0 auto; padding:6px; }
 .char-box svg { display:block; width:100%; height:auto; }
 .prof-name { font-weight:800; font-size:20px; margin:8px 0 10px; }
-.stat-grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; max-width:520px; margin:0 auto; width:100%; }
+.stat-grid { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; max-width:520px; margin:0 auto; width:100%; }
 .stat { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:10px 8px; text-align:center; display:flex; flex-direction:column; gap:2px; }
 .stat .label { color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
 .stat strong { font-size:22px; }
@@ -274,6 +274,7 @@ input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgb
 .fp-card .fp-km { color:var(--accent); font-size:20px; font-weight:800; }
 .fp-grid .hint { grid-column:1 / -1; }
 #friendProf .stat-grid { grid-template-columns:1fr 1fr; }
+.av-num { width:90px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:var(--card); color:var(--text); font-size:15px; }
 
 /* profile pictures: a rider in gear */
 .av { border-radius:50%; overflow:hidden; flex:none; background:#0b1326; box-shadow:0 0 0 2px rgba(255,255,255,.18); line-height:0; }
