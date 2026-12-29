@@ -101,6 +101,7 @@ try:
         plan = a.inner_text("#destInfo")
         check("summit planner shows distance, time up and down, climb and level", all(k in plan for k in ["Walking distance", "52 km", "Time to reach", "Back down", "Climb", "Summit height", "Level"]))
         check("summit planner estimates steps from the distance", "69,333" in plan)
+        check("summit planner shows calories and water", "Calories" in plan and "kcal" in plan and "Water" in plan)
         check("summit planner uses Naismith's rule for the time", "h" in a.inner_text("#destInfo") and "Naismith" in plan)
         check("the destination is shown as a mountain", "⛰️" in a.inner_text("#destLabel"))
         a.screenshot(path="/home/claude/trail_planner.png")
