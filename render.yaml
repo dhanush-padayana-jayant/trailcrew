@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: trailcrew
+    runtime: node
+    plan: free
+    buildCommand: echo "no dependencies to install"
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: SESSION_SECRET      # signs login sessions; Render generates a random value once
+        generateValue: true
+      - key: SUPABASE_URL        # optional: permanent accounts and 24 h cloud photos (see README)
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: CONTACT_EMAIL       # shown in the privacy policy (Play Store requires a contact)
+        sync: false
+      - key: ANDROID_PACKAGE     # Play Store app package name, for /.well-known/assetlinks.json
+        sync: false
+      - key: ANDROID_SHA256      # Play app signing certificate fingerprint(s), comma separated
+        sync: false

@@ -1,0 +1,14 @@
+{
+  "name": "trailcrew",
+  "version": "1.0.0",
+  "description": "Live location, hike photos/videos, summit planner, shared music status and group voice for hiking groups",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/server.test.js test/supabase.test.js test/items.test.js test/sun.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT"
+}
