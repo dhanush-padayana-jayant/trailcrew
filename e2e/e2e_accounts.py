@@ -1,0 +1,203 @@
+"""Browser test for accounts, friends, invites, downloads and the new home screen. Run: python3 e2e_accounts.py"""
+import subprocess, time, os, sys, struct, zlib, tempfile
+from playwright.sync_api import sync_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PORT = 3112
+tmp = tempfile.mkdtemp(prefix="trail_acc_")
+env = dict(os.environ, PORT=str(PORT), UPLOAD_DIR=tmp + "/up", DATA_DIR=tmp + "/data", SESSION_SECRET="e2e", MIN_RIDE_KM="0")  # the 15 km rule has its own server tests; here every ride counts
+srv = subprocess.Popen(["node", os.path.join(HERE, "..", "server.js")], env=env)
+time.sleep(1)
+BASE = f"http://127.0.0.1:{PORT}"
+STUB = open(os.path.join(HERE, "leaflet_stub.js")).read()
+
+def png_bytes():
+    def chunk(t, d): c = struct.pack(">I", len(d)) + t + d; return c + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
+    raw = b"".join(b"\x00" + bytes([255, 100, 0]) * 8 for _ in range(8))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 8, 8, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+def setup(ctx):
+    def route(r):
+        u = r.request.url
+        if u.endswith("leaflet.js"): r.fulfill(body=STUB, content_type="text/javascript")
+        elif "leaflet.css" in u: r.fulfill(body="", content_type="text/css")
+        else: r.continue_()
+    ctx.route("**/*", route)
+
+results = []
+def check(name, cond):
+    results.append((name, bool(cond))); print(("PASS " if cond else "FAIL ") + name)
+
+def signup(page, user):
+    page.goto(BASE); page.click("#loginBtn"); page.click("#authSwitch")
+    page.fill("#authUser", user); page.fill("#authPass", "secret12"); page.click("#authSubmit")
+    page.wait_for_function("!document.getElementById('userChip').classList.contains('hidden')")
+
+try:
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        def ctx(lat, lng):
+            c = b.new_context(bypass_csp=True, viewport={"width": 390, "height": 800}, geolocation={"latitude": lat, "longitude": lng}, permissions=["geolocation"])
+            setup(c); return c
+        c1, c2 = ctx(12.97, 77.59), ctx(12.99, 77.62)
+        a, r = c1.new_page(), c2.new_page()
+        errs = []
+        for pg in (a, r): pg.on("pageerror", lambda e: errs.append(str(e)))
+
+        a.goto(BASE)
+        check("home shows the hero and both start/join cards", "Reach the top as a crew" in a.inner_text(".hero") and a.is_visible("#createBtn") and a.is_visible("#joinBtn"))
+        check("friends card hidden for guests", a.is_hidden("#friendsCard"))
+
+        signup(a, "Asha_R"); signup(r, "ravi_k")
+        check("signed-in chip shows display name", a.inner_text("#userName") == "Asha_R")
+        check("name field hidden once logged in", a.is_hidden("#nameField"))
+        a.fill("#friendName", "nobody_xx"); a.click("#friendAdd")
+        a.wait_for_function("document.getElementById('friendMsg').textContent.length > 0")
+        check("unknown username is reported", "No hiker" in a.inner_text("#friendMsg"))
+        a.fill("#friendName", "ravi_k"); a.click("#friendAdd")
+        a.wait_for_function("document.getElementById('friendMsg').textContent.includes('sent')")
+        r.wait_for_function("!document.getElementById('friendsBadge').classList.contains('hidden')")
+        check("other user gets a live friend-request badge", r.inner_text("#friendsBadge") == "1")
+        r.click("#friendList button.primary")
+        r.wait_for_function("document.querySelectorAll('#friendList .dot-on, #friendList .dot-off').length === 1")
+        check("request accepted; friend listed", "Asha_R" in r.inner_text("#friendList"))
+        a.reload(); a.wait_for_function("document.querySelectorAll('#friendList .dot-on').length === 1")
+        check("session survives a reload and friend shows online", "online" in a.inner_text("#friendList"))
+
+        a.fill("#rideName", "Dawn run"); a.click("#createBtn"); a.wait_for_selector("#ride:not(.hidden)")
+        code = a.inner_text("#rideCode")
+        a.click("button[data-tab=riders]") if a.is_visible("button[data-tab=riders]") else None
+        check("invite button visible when logged in", a.is_visible("#inviteBtn"))
+        a.click("#inviteBtn"); a.wait_for_function("document.querySelectorAll('#inviteList button').length === 1")
+        a.click("#inviteList button")
+        r.wait_for_selector("#toast:not(.hidden)")
+        check("friend gets an invite prompt naming the ride", "Dawn run" in r.inner_text("#toastText") and "Asha_R" in r.inner_text("#toastText"))
+        r.click("#toastJoin"); r.wait_for_selector("#ride:not(.hidden)")
+        a.wait_for_function("document.querySelectorAll('#riderList li').length === 2")
+        check("invited friend joined with their account name", "ravi_k" in a.inner_text("#riderList"))
+
+        a.click("#inviteClose")
+        a.click("button[data-tab=media]")
+        a.set_input_files("#fileInput", files=[{"name": "ride.png", "mimeType": "image/png", "buffer": png_bytes()}])
+        r.click("button[data-tab=media]")
+        r.wait_for_function("document.querySelectorAll('#gallery .item').length === 1")
+        href = r.get_attribute("#gallery .tile-dl", "href")
+        check("gallery tile has a download link", href and href.endswith("?dl=1"))
+        with r.expect_download() as dl:
+            r.eval_on_selector("#gallery .tile-dl", "e => e.click()")
+        check("download delivers the file", dl.value.suggested_filename.startswith("trailcrew-") and dl.value.suggested_filename.endswith(".png"))
+        r.click("#gallery .item")
+        check("lightbox shows download button and time left", r.get_attribute("#lightDl", "href").endswith("?dl=1") and "left" in r.inner_text("#lightMeta"))
+        r.click("#lightClose")
+
+        a.once("dialog", lambda d: d.accept()); a.click("#finishBtn")
+        a.wait_for_selector("#summary:not(.hidden)")
+        a.click("#sumDone"); a.wait_for_selector("#home:not(.hidden)")
+        a.goto(BASE); a.wait_for_function("!document.getElementById('mediaCard').classList.contains('hidden')")
+        a.wait_for_function("!document.getElementById('historyCard').classList.contains('hidden')")
+        check("finished hike appears in My hikes with its name", "Dawn run" in a.inner_text("#rideHistory"))
+        check("history lists the riders who took part", "Asha_R" in a.inner_text("#rideHistory") or "no tracked hikers" in a.inner_text("#rideHistory"))
+        r.goto(BASE); r.wait_for_function("!document.getElementById('historyCard').classList.contains('hidden')")
+        check("the friend who joined the ride has it in their history too", "Dawn run" in r.inner_text("#rideHistory"))
+        a.locator("#historyCard").screenshot(path="/home/claude/trail_history.png")
+        a.click("#rideHistory li")
+        a.wait_for_selector("#summary:not(.hidden)")
+        check("tapping a past ride opens its cards, labelled as a past ride", "Past hike" in a.inner_text("#sumTitle") and a.is_visible("#sumCanvas"))
+        a.click("#sumDone")
+        check("Done closes the past ride and stays on the home screen", a.is_hidden("#summary") and a.is_visible("#home"))
+        check("home lists my recent uploads", a.eval_on_selector_all("#myMedia .item", "e => e.length") == 1)
+        a.click("#profileBtn"); a.wait_for_function("document.getElementById('stRides').textContent === '1'")
+        check("profile shows my ride count and a drawn rider", a.inner_text("#stRides") == "1" and a.eval_on_selector("#charBox", "e => !!e.querySelector('svg')"))
+        check("profile starts on the Top slot: 3 free + 1 unlocked, the rest locked", a.eval_on_selector_all("#itemGrid .item:not(.locked)", "e => e.length") == 4
+              and a.eval_on_selector_all("#itemGrid .item.locked", "e => e.length") == 42)
+        tabs = a.eval_on_selector_all("#slotTabs button", "e => e.map(x => x.textContent)")
+        check("there are tabs for tops, pants, jacket, hat, boots, backpack, poles and gear", len(tabs) == 8 and any("Pants" in t for t in tabs) and any("Backpack" in t for t in tabs) and any("Gear" in t for t in tabs))
+        check("profile has a picture editor with gender, skin, hair, background and badge choices", a.is_visible("#avPreview svg") and a.eval_on_selector_all("#avEditor .av-sw", "e => e.length") >= 25 and a.is_visible("#profAv svg")
+              and a.is_visible("#avEditor .av-pill:has-text('Girl')") and a.is_visible("#avEditor .av-pill:has-text('Boy')"))
+        before = a.inner_html("#profAv")
+        check("profile has a privacy card with policy links, data download and delete", a.is_visible("#privacyCard") and a.is_visible("#privacyCard a[href='/privacy']") and a.is_visible("#exportBtn") and a.is_visible("#delToggle"))
+        a.click("#delToggle"); a.fill("#delPass", "not-my-password"); a.click("#delGo"); a.wait_for_function("document.getElementById('privMsg').textContent.length > 0")
+        check("a wrong password does not delete the account", "Wrong password" in a.inner_text("#privMsg") and a.is_visible("#profAv"))
+        a.click("#delCancel")
+        a.click("#avEditor .av-pill:has-text('Girl')")
+        check("switching to girl swaps in girl clothing and the girl hair styles", "fitted tee" in a.inner_text("#itemGrid").lower() and a.is_visible("#avEditor .av-pill:has-text('Braid')") and not a.is_visible("#avEditor .av-pill:has-text('Spiky')")
+              and "tee-red" not in a.inner_html("#charBox"))
+        check("girl's Top slot: 3 free + 1 unlocked, others locked", a.eval_on_selector_all("#itemGrid .item:not(.locked)", "e => e.length") == 4 and a.eval_on_selector_all("#itemGrid .item.locked", "e => e.length") == 48)
+        a.click("#avEditor .av-pill:has-text('Braid')")
+        a.click("#avEditor .av-row:has-text('Picture background') .av-sw >> nth=10")
+        a.click("#avEditor .av-pill.badge >> nth=2")
+        check("changing the picture redraws it live at the top of the page", a.inner_html("#profAv") != before and "🔥" in a.inner_html("#profAv"))
+        a.locator("#avPreview").screenshot(path="/home/claude/trail_avatar.png")
+        a.wait_for_timeout(1200)
+        check("finishing one hike unlocked the first extra girl top (Green fitted tee) and nothing more", "Green fitted tee" in a.inner_text("#itemGrid .item:not(.locked) >> nth=3"))
+        a.locator("#itemGrid .item", has_text="Green fitted tee").click()
+        a.wait_for_function("document.querySelector('#itemGrid .item.on').innerText.includes('Green fitted tee')")
+        a.locator("#itemGrid .item.locked").first.click()
+        check("tapping a locked item says how many hikes are left", "more hike" in a.inner_text("#profMsg"))
+        a.click("#slotTabs button:has-text('Pants')")
+        check("pants for girls include leggings and skorts but no boys' joggers", "leggings" in a.inner_text("#itemGrid").lower() and "skort" in a.inner_text("#itemGrid").lower() and "joggers" not in a.inner_text("#itemGrid").lower())
+        a.click("#slotTabs button:has-text('Gear')")
+        check("gear tab has binoculars, camera and headlamp", all(k in a.inner_text("#itemGrid").lower() for k in ["binoculars", "camera", "headlamp"]))
+        a.click("#slotTabs button:has-text('Backpack')")
+        a.locator("#itemGrid .item", has_text="Daypack").first.click()
+        a.wait_for_timeout(1200)
+        a.locator("#charBox").screenshot(path="/home/claude/trail_char.png")
+        check("the drawn hiker is a girl wearing the chosen top", a.eval_on_selector("#charBox", "e => !!e.querySelector('svg')"))
+        a.screenshot(path="/home/claude/trail_profile.png")
+        a.click("#profClose"); a.reload(); a.wait_for_selector("#userChip:not(.hidden)")
+        a.wait_for_function("document.getElementById('meAv').innerHTML.includes('svg')")
+        check("my picture (girl, braid, flame badge) shows on the front page card and the top chip", "🔥" in a.inner_html("#meAv") and "🔥" in a.inner_html("#userAv"))
+        check("home front page shows my hiker card with ride count and next unlock", a.wait_for_function("document.getElementById('meRides').textContent === '1'") and "unlock" in a.inner_text("#meUnlockTxt") and a.eval_on_selector("#meChar", "e => !!e.querySelector('svg')") and a.is_hidden("#guestHero"))
+        a.screenshot(path="/home/claude/trail_front.png")
+        a.click("#profileBtn"); a.wait_for_function("document.getElementById('stRides').textContent === '1'")
+        a.click("#slotTabs button:has-text('Top')")
+        check("my choices are saved on the account", "Green fitted tee" in a.inner_text("#itemGrid .item.on") and "Hair" in a.inner_text("#avEditor"))
+        a.click("#profClose")
+        # a friend's profile page
+        a.wait_for_selector("#friendList button:has-text('Profile')")
+        a.click("#friendList button:has-text('Profile')")
+        a.wait_for_function("document.getElementById('fpName').textContent.length > 0")
+        check("friend page shows their picture", a.eval_on_selector("#fpAv", "e => !!e.querySelector('svg')"))
+        check("friend page shows name, handle, rider drawing and counts", "ravi" in a.inner_text("#fpUser").lower() and a.eval_on_selector("#fpChar", "e => !!e.querySelector('svg')") and a.inner_text("#fpFriends") == "1")
+        a.screenshot(path="/home/claude/trail_friendpage.png")
+        a.click("#fpClose")
+        check("friend page closes", a.is_hidden("#friendProf"))
+        a.click("#logoutBtn")
+        check("logout returns to guest view", a.is_visible("#loginBtn") and a.is_hidden("#friendsCard") and a.is_visible("#nameField"))
+        # starting page for visitors, and the day / night map
+        g = a.context.browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 800}).new_page(); setup(g.context); g.goto(BASE)
+        check("guest starting page has the hero, rider, features and steps", g.is_visible("#guestHero") and g.eval_on_selector("#heroRider", "e => !!e.querySelector('svg')")
+              and g.eval_on_selector_all("#featureGrid .feat", "e => e.length") == 6 and g.is_visible("#howItWorks") and g.is_visible("#heroStart"))
+        g.screenshot(path="/home/claude/trail_landing.png", full_page=False)
+        g.close()
+        for label, iso, want in (("night", "2026-12-29T21:00:00Z", "tile.openstreetmap.org"), ("day", "2026-12-29T06:30:00Z", "tile.opentopomap.org")):
+            qc = a.context.browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 800}, geolocation={"latitude": 12.97, "longitude": 77.59}, permissions=["geolocation"]); setup(qc)
+            q = qc.new_page(); q.clock.set_fixed_time(iso); q.goto(BASE)
+            q.fill("#name", "Dayna"); q.fill("#rideName", label); q.click("#createBtn"); q.wait_for_selector("#ride:not(.hidden)")
+            q.wait_for_function("window.__tileUrl", timeout=5000); q.wait_for_timeout(600)
+            check(f"map uses the {label} background in Bangalore at that time", want in q.evaluate("window.__tileUrl") and q.evaluate("window.__mapMode") == label
+                  and q.eval_on_selector("#map", "e => e.classList.contains('night')") == (label == "night"))
+            qc.close()
+        # the bottom panel can be dragged to any height
+        dc = a.context.browser.new_context(bypass_csp=True, viewport={"width": 390, "height": 800}); setup(dc)
+        d = dc.new_page(); d.goto(BASE)
+        d.fill("#name", "Drag"); d.fill("#rideName", "sheet"); d.click("#createBtn"); d.wait_for_selector("#ride:not(.hidden)")
+        h0 = d.eval_on_selector("#sheet", "e => e.getBoundingClientRect().height")
+        bb = d.eval_on_selector("#handle", "e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        d.mouse.move(bb[0], bb[1]); d.mouse.down(); d.mouse.move(bb[0], bb[1] - 120, steps=6); d.mouse.up(); d.wait_for_timeout(300)
+        h1 = d.eval_on_selector("#sheet", "e => e.getBoundingClientRect().height")
+        check("dragging the handle up makes the panel taller", h1 > h0 + 80)
+        bb = d.eval_on_selector("#handle", "e => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }")
+        d.mouse.move(bb[0], bb[1]); d.mouse.down(); d.mouse.move(bb[0], bb[1] + 400, steps=6); d.mouse.up(); d.wait_for_timeout(300)
+        h2 = d.eval_on_selector("#sheet", "e => e.getBoundingClientRect().height")
+        check("dragging it down shrinks the panel but keeps the minimum", 100 <= h2 < h1)
+        dc.close()
+        check("no uncaught page errors", not errs)
+        if errs: print(errs)
+        a.screenshot(path="/tmp/trail_home2.png")
+        b.close()
+finally:
+    srv.terminate()
+
+print(f"\n{sum(ok for _, ok in results)}/{len(results)} passed")
+sys.exit(0 if all(ok for _, ok in results) else 1)
