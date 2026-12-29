@@ -1,0 +1,29 @@
+{
+  "packageId": "com.YOURNAME.trailcrew",
+  "host": "YOUR-APP.onrender.com",
+  "name": "TrailCrew",
+  "launcherName": "TrailCrew",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#0f172a",
+  "navigationColor": "#0f172a",
+  "backgroundColor": "#0f172a",
+  "enableNotifications": false,
+  "startUrl": "/",
+  "iconUrl": "https://YOUR-APP.onrender.com/icon-512.png",
+  "maskableIconUrl": "https://YOUR-APP.onrender.com/icon-512.png",
+  "appVersion": "1",
+  "appVersionName": "1.0.0",
+  "signingKey": { "path": "./trailcrew-upload.keystore", "alias": "trailcrew" },
+  "enableSiteSettingsShortcut": false,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fallbackType": "customtabs",
+  "features": {
+    "locationDelegation": { "enabled": true }
+  },
+  "minSdkVersion": 21,
+  "webManifestUrl": "https://YOUR-APP.onrender.com/manifest.webmanifest",
+  "fullScopeUrl": "https://YOUR-APP.onrender.com/",
+  "shortcuts": []
+}
